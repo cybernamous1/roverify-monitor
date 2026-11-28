@@ -8,6 +8,7 @@ const WEBHOOK = process.env.DISCORD_WEBHOOK_URL || ""; // optional
 
 if (!HEALTH_URL) { console.error("HEALTH_URL is not set."); process.exit(1); }
 
+let presence = null; // set when the optional online-status connection is enabled
 const state = { ok: null, status: null, responseMs: null, lastCheck: null, failures: 0, downSince: null, error: null };
 
 async function notify(text) {
@@ -46,8 +47,18 @@ http.createServer((req, res) => {
   if (req.method !== "GET" || !["/", "/health"].includes(req.url.split("?")[0])) { res.writeHead(404); return res.end("Not Found"); }
   const { ok, status, responseMs, lastCheck, failures, downSince, error } = state;
   res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-  res.end(JSON.stringify({ service: "roverify-monitor", roverifyUp: ok, httpStatus: status, responseMs, lastCheck, consecutiveFailures: failures, downSince, error }));
+  res.end(JSON.stringify({ service: "roverify-monitor", roverifyUp: ok, httpStatus: status, responseMs, lastCheck, consecutiveFailures: failures, downSince, error, botShowsOnline: presence ? presence.isReady() : null }));
 }).listen(PORT, () => console.log(`[monitor] listening on ${PORT}, checking every ${INTERVAL_MS / 1000}s`));
 
 check();
 setInterval(check, INTERVAL_MS);
+
+// Optional: keeps the bot showing as online in Discord. Presence only: no commands or interactions are
+// handled here (those stay on the Cloudflare Worker via the Interactions Endpoint URL).
+if (process.env.DISCORD_BOT_TOKEN) {
+  const { Client, ActivityType } = await import("discord.js");
+  presence = new Client({ intents: [], presence: { status: "online", activities: [{ name: process.env.BOT_STATUS_TEXT || "Verify. Connect. Synchronize.", type: ActivityType.Playing }] } });
+  presence.once("ready", c => console.log(`[presence] online as ${c.user.tag}`));
+  presence.on("error", e => console.error("[presence]", e.message));
+  presence.login(process.env.DISCORD_BOT_TOKEN).catch(e => console.error("[presence] login failed:", e.message));
+}
