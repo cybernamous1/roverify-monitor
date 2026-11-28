@@ -58,7 +58,7 @@ setInterval(check, INTERVAL_MS);
 if (process.env.DISCORD_BOT_TOKEN) {
   const { Client, ActivityType } = await import("discord.js");
   presence = new Client({ intents: [], presence: { status: "online", activities: [{ name: process.env.BOT_STATUS_TEXT || "Verify. Connect. Synchronize.", type: ActivityType.Playing }] } });
-  presence.once("ready", c => console.log(`[presence] online as ${c.user.tag}`));
+  presence.once("clientReady", c => console.log(`[presence] online as ${c.user.tag}`));
   presence.on("error", e => console.error("[presence]", e.message));
   presence.login(process.env.DISCORD_BOT_TOKEN).catch(e => console.error("[presence] login failed:", e.message));
 }
